@@ -668,7 +668,7 @@ def create_app(releases=None,userdata=None,assessments=None):
    if path.parent.name.startswith('.'):continue
    key=(str(path),path.stat().st_mtime_ns,path.stat().st_size)
    if key not in release_summary_cache:
-    m=json.loads(path.read_text());coverage=m.get('coverage',{})
+    m=json.loads(path.read_text(encoding='utf-8'));coverage=m.get('coverage',{})
     release_summary_cache[key]={'version':m.get('version',path.parent.name),'schema_version':m.get('schema_version'),'taxonomy_version':m.get('taxonomy_version'),'source_commit':m.get('source_commit'),'counts':m.get('counts',{}),'coverage':{k:coverage.get(k) for k in ['questions','occurrences','practice_ready','native_assistant_reviewed_unique','official_cards'] if k in coverage}}
    summaries.append(release_summary_cache[key])
   return {'items':summaries,'current':release_path().name,'notice':'仅版本摘要；激活仍严格验证完整manifest和文件hash'}

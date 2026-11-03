@@ -8,14 +8,14 @@ def digest(path):
   for b in iter(lambda:f.read(1024*1024),b''):h.update(b)
  return h.hexdigest()
 def dump(path,records):
- with open(path,'w') as f:
+ with open(path,'w',encoding='utf-8',newline='\n') as f:
   for r in records:f.write(json.dumps(r,ensure_ascii=False,separators=(',',':'))+'\n')
 def make_database(path):
  con=sqlite3.connect(path/'content.sqlite')
  for t in TABLES:
   extra=', question_id TEXT, revision INTEGER, module TEXT, status TEXT, practice_ready INTEGER, material_id TEXT, stem TEXT' if t=='questions' else ''
   con.execute(f'CREATE TABLE {t}(id TEXT PRIMARY KEY,data TEXT NOT NULL{extra})')
-  with open(path/(t+'.jsonl')) as f:
+  with open(path/(t+'.jsonl'),encoding='utf-8') as f:
    for line in f:
     r=json.loads(line);v=[r[KEYS[t]],line.strip()]
     if t=='questions':v += [r['question_id'],r['revision'],r['normalized_module'],r['answer_status'],int(r['practice_ready']),r.get('material_id'),r['stem_markdown']]
@@ -26,30 +26,30 @@ def make_database(path):
 def write_manifest(path,metadata):
  counts={}
  for t in TABLES:
-  with open(path/(t+'.jsonl')) as f:counts[t]=sum(1 for _ in f)
- files={str(p.relative_to(path)):digest(p) for p in sorted(path.rglob('*')) if p.is_file() and p.name!='manifest.json'}
- m={**metadata,'schema_version':'1.0','counts':counts,'files':files};(path/'manifest.json').write_text(json.dumps(m,ensure_ascii=False,indent=2));return m
+  with open(path/(t+'.jsonl'),encoding='utf-8') as f:counts[t]=sum(1 for _ in f)
+ files={p.relative_to(path).as_posix():digest(p) for p in sorted(path.rglob('*')) if p.is_file() and p.name!='manifest.json'}
+ m={**metadata,'schema_version':'1.0','counts':counts,'files':files};(path/'manifest.json').write_text(json.dumps(m,ensure_ascii=False,indent=2),encoding='utf-8');return m
 def validate_release(path):
  from .schema import load_schemas,validate
  schemas=load_schemas()
- path=Path(path).resolve();m=json.loads((path/'manifest.json').read_text())
+ path=Path(path).resolve();m=json.loads((path/'manifest.json').read_text(encoding='utf-8'))
  if m.get('schema_version')!='1.0':raise ValueError('unsupported schema')
  required={t+'.jsonl' for t in TABLES}|{'content.sqlite'}
  if not required<=set(m['files']):raise ValueError('manifest omits required file')
- actual={str(p.relative_to(path)) for p in path.rglob('*') if p.is_file() and p.name!='manifest.json'}
+ actual={p.relative_to(path).as_posix() for p in path.rglob('*') if p.is_file() and p.name!='manifest.json'}
  if actual!=set(m['files']):raise ValueError('manifest file inventory mismatch')
  for name,sha in m['files'].items():
   p=(path/name).resolve()
   if not p.is_relative_to(path) or not p.is_file() or digest(p)!=sha:raise ValueError('hash mismatch '+name)
  from .safety import validate_safe_markup
- con=sqlite3.connect('file:'+str(path/'content.sqlite')+'?mode=ro',uri=True)
+ con=sqlite3.connect((path/'content.sqlite').as_uri()+'?mode=ro',uri=True)
  try:
   if con.execute('PRAGMA integrity_check').fetchone()[0]!='ok':raise ValueError('database integrity')
   ids={t:{r[0] for r in con.execute(f'SELECT id FROM {t}')} for t in TABLES}
   for t in TABLES:
    if len(ids[t])!=m['counts'][t]:raise ValueError('count mismatch '+t)
    seen=set()
-   with open(path/(t+'.jsonl')) as f:
+   with open(path/(t+'.jsonl'),encoding='utf-8') as f:
     for line in f:
      r=json.loads(line);validate(r,schemas[t]);key=r[KEYS[t]]
      if key in seen:raise ValueError('duplicate JSONL entity')
@@ -111,7 +111,7 @@ def validate_release(path):
  finally:con.close()
  return m
 def check_revision_migration(old_path,new_path):
- old=sqlite3.connect('file:'+str(Path(old_path)/'content.sqlite')+'?mode=ro',uri=True);new=sqlite3.connect('file:'+str(Path(new_path)/'content.sqlite')+'?mode=ro',uri=True)
+ old=sqlite3.connect((Path(old_path).resolve()/'content.sqlite').as_uri()+'?mode=ro',uri=True);new=sqlite3.connect((Path(new_path).resolve()/'content.sqlite').as_uri()+'?mode=ro',uri=True)
  try:
   for row in new.execute('SELECT id,data FROM questions'):
    previous=old.execute('SELECT data FROM questions WHERE id=?',(row[0],)).fetchone()
@@ -140,7 +140,7 @@ def activate_release(root,version):
   if os.path.exists(tmp):os.unlink(tmp)
  return cur
 def list_releases(root):
- return [json.loads(p.read_text()) for p in sorted(Path(root).glob('*/manifest.json')) if not p.parent.name.startswith('.')]
+ return [json.loads(p.read_text(encoding='utf-8')) for p in sorted(Path(root).glob('*/manifest.json')) if not p.parent.name.startswith('.')]
 
 def import_release(source,root,activate=False):
  """Import a directory without touching current on any validation/copy error."""

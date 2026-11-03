@@ -12,6 +12,10 @@
 - 独立评测入口与评分包校验。未提供受控评测包时入口为空，普通练习仍可用。
 - 内容规范化、清洗、来源追溯、发布完整性校验、队列缓存与重建一致性检查；不自动调用收费 API。
 
+## 一键入口（推荐）
+
+先阅读 [QUICKSTART.md](QUICKSTART.md)。Windows 首次双击 `setup.cmd`，恢复可信完整私有内容并通过校验后，每次双击 `start.cmd`；macOS/Linux 使用 `./setup.sh` 和 `./start.sh --open-browser`。安装不删除已有内容或个人记录，公开源码仍不含私有题库。Windows 实机验收尚未完成。
+
 ## 首次运行
 
 以下命令从仓库根目录开始。运行环境：Python 3.12；本次前端构建使用 Node 24 / npm 11。Windows 电脑未实测；内容流水线使用 `fcntl`，全量重建需 Linux/macOS 或 WSL，不能据本机启动说明声称整个流水线原生支持 Windows。

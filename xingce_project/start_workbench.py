@@ -5,6 +5,9 @@ import json
 import os
 import sys
 import zipfile
+import threading
+import time
+import webbrowser
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
@@ -30,8 +33,21 @@ def check_release(releases):
         raise ValueError('Frontend missing; run npm ci && npm run build in apps/workbench/frontend (see README.md)')
     return manifest
 
+def open_when_ready(server, port):
+    url = f'http://127.0.0.1:{port}'
+    for _ in range(100):
+        if server.started:
+            webbrowser.open(url)
+            return
+        if server.should_exit:
+            return
+        time.sleep(0.2)
+    print('浏览器未自动打开；请在服务就绪后手动访问 ' + url)
+
+
 def main():
     parser = argparse.ArgumentParser(description='行测私人学习工作台（仅本机访问）')
+    parser.add_argument('--open-browser', action='store_true', help='服务就绪后打开默认浏览器')
     parser.add_argument('--diagnose', action='store_true', help='列出缺文件诊断，不创建个人数据')
     parser.add_argument('--import-zip', type=Path, help='导入可信私有内容ZIP，仅恢复releases当前版本，不覆盖已有版本')
     parser.add_argument('--trusted-content', action='store_true', help='确认导入包来自你信任的来源；哈希不是发行者签名')
@@ -56,7 +72,7 @@ def main():
     try:
         manifest = check_release(args.releases)
     except (OSError, ValueError, KeyError) as exc:
-        print(f'数据校验失败：{exc}', file=sys.stderr)
+        print(f'数据校验失败：{exc}。请查看 QUICKSTART.md 或运行 --diagnose。', file=sys.stderr)
         return 2
     print(json.dumps({'release': manifest['version'], 'integrity': 'passed', 'counts': manifest['counts']}, ensure_ascii=False))
     if args.check:
@@ -70,7 +86,10 @@ def main():
         print(f'缺少运行依赖：{exc}。请按 README.md 安装 requirements。', file=sys.stderr)
         return 3
     print(f'打开 http://127.0.0.1:{args.port} ；退出请按 Ctrl+C。')
-    uvicorn.run(app, host='127.0.0.1', port=args.port, workers=1, reload=False)
+    server = uvicorn.Server(uvicorn.Config(app, host='127.0.0.1', port=args.port, workers=1, reload=False))
+    if args.open_browser:
+        threading.Thread(target=open_when_ready, args=(server, args.port), daemon=True).start()
+    server.run()
     return 0
 
 if __name__ == '__main__':

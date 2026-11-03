@@ -16,4 +16,4 @@ def validate(instance,schema,path='$'):
  if isinstance(instance,list) and 'items' in schema:
   for i,v in enumerate(instance):validate(v,schema['items'],path+f'[{i}]')
 def load_schemas():
- base=Path(__file__).resolve().parent.parent/'schemas';return {p.name.removesuffix('.schema.json'):json.loads(p.read_text()) for p in base.glob('*.schema.json')}
+ base=Path(__file__).resolve().parent.parent/'schemas';return {p.name.removesuffix('.schema.json'):json.loads(p.read_text(encoding='utf-8')) for p in base.glob('*.schema.json')}

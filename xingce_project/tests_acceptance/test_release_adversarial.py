@@ -10,6 +10,26 @@ class ReleaseAdversaries(unittest.TestCase):
   for t in TABLES:dump(self.p/(t+'.jsonl'),[q] if t=='questions' else [])
   make_database(self.p);write_manifest(self.p,{'version':'synthetic-contract-test'})
  def tearDown(self):self.temp.cleanup()
+ def test_unicode_and_uri_reserved_directory(self):
+  import shutil
+  target=self.p/'中文 #100%'
+  source=self.p/'copied'
+  # Copy only the fixture files into a child directory; no real content.
+  source.mkdir()
+  for item in list(self.p.iterdir()):
+   if item.is_file():shutil.copy2(item,source/item.name)
+  source.rename(target)
+  self.assertEqual(validate_release(target)['version'],'synthetic-contract-test')
+ def test_manifest_nested_paths_are_portable(self):
+  nested=self.p/'assets'/'子目录'
+  nested.mkdir(parents=True)
+  (nested/'图.txt').write_text('原创示意',encoding='utf-8')
+  m=write_manifest(self.p,{'version':'synthetic-contract-test'})
+  self.assertIn('assets/子目录/图.txt',m['files'])
+  self.assertNotIn('\\', ''.join(m['files']))
+  validate_release(self.p)
+ def test_dump_is_utf8(self):
+  self.assertIn('合成测试题'.encode('utf-8'),(self.p/'questions.jsonl').read_bytes())
  def test_valid_fixture_accepted(self):
   validate_release(self.p)
  def test_manifest_cannot_omit_required_hash(self):
